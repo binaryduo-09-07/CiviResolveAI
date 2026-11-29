@@ -42,7 +42,15 @@ async def lifespan(app):
                 pass
 
 app = FastAPI(title="CivicResolve AI API", version="1.0.0", description="Civic issue reporting and resolution platform", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+allowed_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "CIVIC_ALLOWED_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    ).split(",")
+    if origin.strip()
+]
+app.add_middleware(CORSMiddleware, allow_origins=allowed_origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 UPLOAD_DIR = Path(os.getenv("CIVIC_UPLOAD_DIR", Path(__file__).resolve().parents[1] / "uploads"))
 Base.metadata.create_all(bind=engine)
 upgrade_schema()
