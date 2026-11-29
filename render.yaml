@@ -46,4 +46,3 @@ databases:
     region: singapore
     # Free Render Postgres expires 30 days after creation; upgrade for durable data.
     plan: free
-    plan: free
