@@ -4,14 +4,14 @@ services:
     runtime: python
     region: singapore
     plan: free
-    buildCommand: cd frontend && npm ci && VITE_API_URL=/api npm run build && cd ../backend && pip install -r requirements.txt
+    buildCommand: cd frontend && npm ci && VITE_API_URL=/api VITE_DEMO_MODE=true npm run build && cd ../backend && pip install -r requirements.txt
     startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:
       - key: CIVIC_ENVIRONMENT
         value: development
       - key: CIVIC_DEMO_MODE
-        value: "false"
+        value: "true"
       - key: CIVIC_STORAGE_BACKEND
         value: local
       - key: CIVIC_ALLOWED_ORIGINS
