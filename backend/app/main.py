@@ -28,6 +28,8 @@ async def lifespan(app):
     if demo_mode:
         seed()
         ensure_demo_dataset()
+    else:
+        bootstrap_initial_admin()
     bootstrap_ai_registry(demo_mode=demo_mode)
     # The prototype scanner is development-only. Production needs a durable worker.
     scheduler = asyncio.create_task(escalation_scheduler()) if environment() != "production" else None
@@ -85,6 +87,31 @@ def initialize_sla_rules(db):
         if not db.query(SLARule).filter_by(priority=priority).first():
             db.add(SLARule(priority=priority, hours=hours, active=True))
     db.commit()
+
+def bootstrap_initial_admin():
+    """Create the first production admin only when explicitly configured."""
+    email = os.getenv("CIVIC_BOOTSTRAP_ADMIN_EMAIL", "").strip().lower()
+    password = os.getenv("CIVIC_BOOTSTRAP_ADMIN_PASSWORD", "")
+    if not email and not password:
+        return
+    if not email or len(password) < 12:
+        raise RuntimeError("Initial admin setup requires CIVIC_BOOTSTRAP_ADMIN_EMAIL and a password of at least 12 characters")
+    db = SessionLocal()
+    try:
+        if db.query(User).filter_by(role="admin").count():
+            return
+        existing = db.query(User).filter(func.lower(User.email) == email).first()
+        if existing:
+            raise RuntimeError("Initial admin email already belongs to a non-admin account")
+        db.add(User(
+            name=os.getenv("CIVIC_BOOTSTRAP_ADMIN_NAME", "Platform Administrator").strip() or "Platform Administrator",
+            email=email,
+            password_hash=hash_password(password),
+            role="admin",
+        ))
+        db.commit()
+    finally:
+        db.close()
 
 async def escalation_scheduler():
     interval = max(10, int(os.getenv("ESCALATION_SCAN_SECONDS", "60")))

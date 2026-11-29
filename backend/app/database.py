@@ -5,6 +5,10 @@ from pathlib import Path
 import os
 
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = "postgresql+psycopg://" + DATABASE_URL[len("postgres://"):]
+elif DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = "postgresql+psycopg://" + DATABASE_URL[len("postgresql://"):]
 DB_PATH = Path(os.getenv("CIVIC_DATABASE_PATH", Path(__file__).resolve().parents[1] / "civicresolve.db"))
 if DATABASE_URL:
     engine = create_engine(DATABASE_URL, pool_pre_ping=True)
