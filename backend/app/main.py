@@ -3,7 +3,8 @@ validate_runtime_settings()
 
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Form, Query, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func, desc, and_, or_
 from pydantic import BaseModel, EmailStr, Field
@@ -732,3 +733,26 @@ def update_sla_rule(priority:str,data:SLARuleUpdate,db:Session=Depends(get_db),u
 
 from .ai.api import router as ai_router
 app.include_router(ai_router)
+
+# When Render builds the Vite frontend into the repository's frontend/dist,
+# serve the UI and API from the same origin. Local development keeps using Vite.
+FRONTEND_DIST = Path(os.getenv(
+    "CIVIC_FRONTEND_DIR",
+    Path(__file__).resolve().parents[2] / "frontend" / "dist",
+)).resolve()
+if FRONTEND_DIST.is_dir():
+    app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="frontend-assets")
+
+    @app.get("/", include_in_schema=False)
+    def frontend_index():
+        return FileResponse(FRONTEND_DIST / "index.html")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def frontend_routes(full_path: str):
+        # Keep unknown API paths as API 404s instead of returning the SPA shell.
+        if full_path == "api" or full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not found")
+        candidate = (FRONTEND_DIST / full_path).resolve()
+        if candidate.is_relative_to(FRONTEND_DIST) and candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(FRONTEND_DIST / "index.html")
